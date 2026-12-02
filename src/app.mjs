@@ -57,23 +57,47 @@ $('#theme-toggle').addEventListener('click', () => {
   try { localStorage.setItem('oxm41-theme', next); } catch {}
 });
 
+const narrowScreen = window.matchMedia('(max-width: 1024px)');
+let desktopCollapsed = false;
+try { desktopCollapsed = localStorage.getItem('oxm41-sidebar-collapsed') === 'true'; } catch {}
+
+function updateMenu(open) {
+  const overlay = narrowScreen.matches && open;
+  document.body.classList.toggle('menu-open', overlay);
+  document.body.classList.toggle('sidebar-collapsed', desktopCollapsed);
+  $('#sidebar-scrim').hidden = !overlay;
+  $('.workspace').inert = overlay;
+  $('#sidebar').inert = !open;
+  $('#open-menu').setAttribute('aria-expanded', String(open));
+  $('#open-menu').setAttribute('aria-label', open ? 'hide sidebar' : 'show sidebar');
+}
+
 function closeMenu() {
-  document.body.classList.remove('menu-open');
-  $('#sidebar-scrim').hidden = true;
-  $('.workspace').inert = false;
-  $('#open-menu').setAttribute('aria-expanded', 'false');
+  if (!narrowScreen.matches) {
+    desktopCollapsed = true;
+    try { localStorage.setItem('oxm41-sidebar-collapsed', 'true'); } catch {}
+  }
+  updateMenu(false);
   $('#open-menu').focus();
 }
+
 $('#open-menu').addEventListener('click', () => {
-  document.body.classList.add('menu-open');
-  $('#sidebar-scrim').hidden = false;
-  $('.workspace').inert = true;
-  $('#open-menu').setAttribute('aria-expanded', 'true');
-  $('#close-menu').focus();
+  const open = $('#open-menu').getAttribute('aria-expanded') !== 'true';
+  if (!narrowScreen.matches) {
+    desktopCollapsed = !open;
+    try { localStorage.setItem('oxm41-sidebar-collapsed', String(desktopCollapsed)); } catch {}
+  }
+  updateMenu(open);
+  if (narrowScreen.matches && open) $('#close-menu').focus();
 });
 $('#close-menu').addEventListener('click', closeMenu);
 $('#sidebar-scrim').addEventListener('click', closeMenu);
-window.matchMedia('(min-width: 761px)').addEventListener('change', event => { if (event.matches && document.body.classList.contains('menu-open')) closeMenu(); });
+narrowScreen.addEventListener('change', () => {
+  const focusInSidebar = $('#sidebar').contains(document.activeElement);
+  updateMenu(!narrowScreen.matches && !desktopCollapsed);
+  if (focusInSidebar && $('#sidebar').inert) $('#open-menu').focus();
+});
+updateMenu(!narrowScreen.matches && !desktopCollapsed);
 
 const searchDialog = $('#search-dialog');
 const globalSearch = $('#global-search');
